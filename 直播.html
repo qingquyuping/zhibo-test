@@ -1638,6 +1638,7 @@
 
   /* 被主播拉黑后：锁定输入框，只提示一次 */
   var blocked = false;
+  var unblockTimer = null;
   function setBlocked() {
     if (blocked) return;
     blocked = true;
@@ -1649,6 +1650,22 @@
     chatForm.style.display = 'none';
     setChatChip('err', '已拉黑');
     addChat({ system: true, text: '你已被主播拉黑，无法发言' });
+
+    /* 主播解除拉黑后自动恢复 */
+    if (unblockTimer) clearInterval(unblockTimer);
+    unblockTimer = setInterval(function () {
+      var base = chatBase();
+      if (!base) return;
+      fetch(base + '/status?clientId=' + encodeURIComponent(chat.clientId), { cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d && d.ok && d.blocked === false) {
+            clearInterval(unblockTimer);
+            location.reload();
+          }
+        })
+        .catch(function () {});
+    }, 5000);
   }
 
   /* 本机总线：同一台电脑的不同标签页通过 localStorage 互通 */
