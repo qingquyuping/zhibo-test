@@ -656,6 +656,8 @@
   .color-swatches button.auto{width:auto;padding:0 12px;border-radius:999px;font-size:11px;color:#d9cdea;
     background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16)}
   .report-text{min-height:96px;resize:vertical;padding:10px 12px;line-height:1.6;font-family:inherit}
+  .chat-blocked{margin:12px 16px; padding:12px 14px; border-radius:12px; text-align:center;
+    background:rgba(255,75,110,.12); border:1px solid rgba(255,75,110,.35); color:#ff9db1; font-size:12.5px}
 
   @media (prefers-reduced-motion:reduce){
     *{animation-duration:.001s !important; animation-iteration-count:1 !important; transition-duration:.001s !important}
@@ -810,6 +812,7 @@
       <button class="link-btn" id="btnClear" type="button">清屏</button>
     </div>
     <div class="chat-list" id="chatList" role="log" aria-live="polite" aria-label="聊天消息"></div>
+    <div class="chat-blocked" id="chatBlocked" hidden>你已被主播拉黑，无法发言</div>
     <form class="chat-form" id="chatForm" autocomplete="off">
       <div class="chat-tools">
         <span class="nick-line">以 <b id="nickLabel">观众</b> 身份发言</span>
@@ -1054,6 +1057,8 @@
   var reportModal = $('reportModal');
   var reportText = $('reportText');
   var reportPhone = $('reportPhone');
+  var chatBlocked = $('chatBlocked');
+  var sendBtn = $('sendBtn');
 
   /* ---------- 状态 ---------- */
   var USER_KEY = 'zhibo:user:v1';
@@ -1552,6 +1557,7 @@
   }
 
   function sendMessage(raw) {
+    if (blocked) { addChat({ system: true, text: '你已被主播拉黑，无法发言' }); return; }
     var text = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
     if (!text) return;
 
@@ -1604,7 +1610,18 @@
     seen: {},
     since: 0,
     pollTimer: null,
-    clientId: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+    clientId: (function () {
+      try {
+        var c = localStorage.getItem('zhibo:clientId');
+        if (!c) {
+          c = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+          localStorage.setItem('zhibo:clientId', c);
+        }
+        return c;
+      } catch (e) {
+        return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      }
+    })()
   };
 
   function chatBase() {
@@ -1617,6 +1634,21 @@
   function setChatChip(kind, text) {
     chatStatus.className = 'chat-status ' + kind;
     chatStatus.textContent = text;
+  }
+
+  /* 被主播拉黑后：锁定输入框，只提示一次 */
+  var blocked = false;
+  function setBlocked() {
+    if (blocked) return;
+    blocked = true;
+    chat.mode = 'blocked';
+    chat.connected = false;
+    if (chat.ws) { try { chat.ws.close(); } catch (e) {} chat.ws = null; }
+    if (chat.pollTimer) { clearInterval(chat.pollTimer); chat.pollTimer = null; }
+    chatBlocked.hidden = false;
+    chatForm.style.display = 'none';
+    setChatChip('err', '已拉黑');
+    addChat({ system: true, text: '你已被主播拉黑，无法发言' });
   }
 
   /* 本机总线：同一台电脑的不同标签页通过 localStorage 互通 */
@@ -1776,6 +1808,7 @@
     openWs();
   }
   function openWs() {
+    if (blocked) return;
     var url = chatWsUrl();
     if (!url) return;
     var ws;
@@ -1811,7 +1844,10 @@
         return;
       }
       if (data.type === 'presence') { chat.online = Number(data.online) || 0; return; }
-      if (data.type === 'error' && data.error) addChat({ system: true, text: data.error });
+      if (data.type === 'error' && data.error) {
+        if (/拉黑/.test(data.error)) { setBlocked(); return; }
+        addChat({ system: true, text: data.error });
+      }
     };
     ws.onclose = onWsClosed;
     ws.onerror = function () {};
@@ -1819,8 +1855,8 @@
   function onWsClosed() {
     chat.connected = false;
     stopWsHeartbeat();
-    if (chat.mode !== 'ws') return;
-    chat.wsFails = (chat.wsFails || 0) + 1;
+    if (blocked) return;
+    if (chat.mode !== 'ws') return;    chat.wsFails = (chat.wsFails || 0) + 1;
     if (chat.wsFails >= 3 && chatBase()) {
       setChatChip('warn', '切换轮询');
       addChat({ system: true, text: '实时连接不可用，已切到轮询模式' });
@@ -1901,12 +1937,18 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ room: chatRoom(), nick: user.nick, text: text, clientId: chat.clientId })
     }).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
+      if (!r.ok) {
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          throw new Error((d && d.error) || ('HTTP ' + r.status));
+        });
+      }
       return r.json();
     }).then(function () {
       pollMessages();
-    }).catch(function () {
-      addChat({ system: true, text: '发送失败：云函数没有响应，请稍后再试' });
+    }).catch(function (e) {
+      var msg = e && e.message ? e.message : '';
+      if (/拉黑/.test(msg)) { setBlocked(); return; }
+      addChat({ system: true, text: '发送失败：' + (msg || '服务没有响应，请稍后再试') });
     });
   }
 
