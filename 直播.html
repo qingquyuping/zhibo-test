@@ -3,6 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="x5-fullscreen" content="true">
+<meta name="x5-video-player-type" content="h5">
+<meta name="x5-video-player-fullscreen" content="true">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#07080d">
 <title>聚光精选 · 我的直播间</title>
@@ -613,7 +618,8 @@
     .player{border-radius:12px}
     .title-row h1{font-size:17px}
     .chipless{display:none}
-    .volume{display:none}
+    .volume{display:flex}
+    .volume .vol{display:none}
     .time{font-size:11px; padding:0 3px}
     .ctrl-row{gap:2px}
     .ctrl-row .spacer{flex:1 1 auto}
@@ -621,7 +627,35 @@
     .chat{border-radius:12px; height:58vh}
     .modal-card{padding:18px; border-radius:16px}
     .stream-info .meta-row{font-size:12px}
+    .notice-bar{margin:8px 12px 0;font-size:12px}
+    .quality-menu{bottom:56px;right:10px}
   }
+  /* 公告 / 倒计时 / 画质 / 弹幕偏好 */
+  .notice-bar{display:flex;align-items:center;gap:10px;margin:10px 18px 0;padding:8px 14px;border-radius:12px;
+    background:linear-gradient(90deg,rgba(180,75,255,.16),rgba(255,77,141,.08));
+    border:1px solid rgba(180,75,255,.25);font-size:12.5px;color:#e6d9f8;overflow:hidden}
+  .notice-bar .tag{flex:0 0 auto;font-size:10px;letter-spacing:1px;padding:2px 7px;border-radius:6px;
+    background:rgba(255,77,141,.2);border:1px solid rgba(255,77,141,.35);color:#ffd6e8}
+  .notice-bar .txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .poster-countdown{margin:0 0 16px;font-size:13px;color:#ffcf8b;letter-spacing:1px}
+  .poster-countdown.hide{display:none}
+  .icon-btn.quality{width:auto;min-width:50px;padding:0 8px;font-size:11.5px;font-weight:700;color:#e8dcff;letter-spacing:.5px}
+  .quality-menu{position:absolute;right:14px;bottom:64px;z-index:8;min-width:118px;padding:6px;border-radius:12px;
+    background:rgba(14,10,24,.95);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(12px);display:none}
+  .quality-menu.open{display:block}
+  .quality-menu button{display:block;width:100%;text-align:left;padding:8px 10px;border:0;background:none;
+    color:#d9cdea;font-size:12.5px;border-radius:8px;cursor:pointer}
+  .quality-menu button:hover{background:rgba(255,255,255,.08)}
+  .quality-menu button.on{color:#fff;background:linear-gradient(90deg,rgba(180,75,255,.35),rgba(255,77,141,.2))}
+  .dm-size-row{display:flex;align-items:center;gap:12px}
+  .dm-size-row input[type=range]{flex:1}
+  .dm-size-row b{min-width:38px;text-align:right;color:#d9cdea;font-size:12px}
+  .color-swatches{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .color-swatches button{width:28px;height:28px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
+  .color-swatches button.on{border-color:#fff;box-shadow:0 0 0 3px rgba(180,75,255,.4)}
+  .color-swatches button.auto{width:auto;padding:0 12px;border-radius:999px;font-size:11px;color:#d9cdea;
+    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16)}
+
   @media (prefers-reduced-motion:reduce){
     *{animation-duration:.001s !important; animation-iteration-count:1 !important; transition-duration:.001s !important}
   }
@@ -659,6 +693,11 @@
   </button>
 </header>
 
+<div class="notice-bar" id="noticeBar">
+  <span class="tag">公告</span>
+  <span class="txt" id="noticeText">每晚 20:00 开播，关注不迷路</span>
+</div>
+
 <div class="layout">
   <section class="stage">
     <div class="player" id="player" tabindex="-1">
@@ -676,6 +715,7 @@
           <div class="poster-kicker"><i></i>LIVE 直播间</div>
           <h2 class="poster-title">我的直播间</h2>
           <p class="poster-sub" id="posterSub">HLS 直播流 · 点击播放</p>
+          <p class="poster-countdown hide" id="posterCountdown"></p>
           <button class="big-play" id="btnBigPlay" type="button" aria-label="开始播放">
             <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72L19.5 12z"/></svg>
           </button>
@@ -733,9 +773,12 @@
               <circle cx="12" cy="8.4" r="3.4"/><path d="M4.8 19.6c0-3.5 3.2-5.7 7.2-5.7s7.2 2.2 7.2 5.7"/>
             </svg>
           </button>
+          <button class="icon-btn quality" id="btnQuality" type="button" aria-label="画质" title="画质" style="display:none">自动</button>
           <button class="icon-btn" id="btnFull" type="button" aria-label="全屏" title="全屏 (F)"></button>
         </div>
       </div>
+
+      <div class="quality-menu" id="qualityMenu"></div>
     </div>
 
     <div class="stream-info">
@@ -821,6 +864,19 @@
       <div class="swatches" id="userSwatches"></div>
     </div>
 
+    <div class="field">
+      <span class="field-label">弹幕字号</span>
+      <div class="dm-size-row">
+        <input id="userDmSize" type="range" min="14" max="28" step="1" value="18" aria-label="弹幕字号">
+        <b id="userDmSizeVal">18px</b>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="field-label">弹幕颜色</span>
+      <div class="color-swatches" id="userDmColors"></div>
+    </div>
+
     <div class="switch-row">
       <div class="switch-text">显示弹幕
         <small>关闭后画面上不再滚动弹幕，聊天室照常可用</small>
@@ -882,7 +938,7 @@
   ];
 
   var DEFAULTS = {
-    url: HLS_SAMPLE,
+    url: '',
     nick: '观众' + (1000 + Math.floor(Math.random() * 9000)),
     danmaku: true,
     simulate: true,
@@ -914,6 +970,12 @@
   var video = $('video');
   var poster = $('poster');
   var posterSub = $('posterSub');
+  var posterCountdown = $('posterCountdown');
+  var noticeBar = $('noticeBar');
+  var noticeText = $('noticeText');
+  var btnQuality = $('btnQuality');
+  var qualityMenu = $('qualityMenu');
+  var qualityBadge = $('qualityBadge');
   var danmakuLayer = $('danmakuLayer');
   var errorText = $('errorText');
   var streamStatus = $('streamStatus');
@@ -940,6 +1002,9 @@
   var userModal = $('userModal');
   var userNickInput = $('userNickInput');
   var userDmSwitch = $('userDmSwitch');
+  var userDmSize = $('userDmSize');
+  var userDmSizeVal = $('userDmSizeVal');
+  var userDmColors = $('userDmColors');
   var userSwatches = $('userSwatches');
   var userAvatar = $('userAvatar');
   var userNameView = $('userNameView');
@@ -959,11 +1024,14 @@
     nick: '观众' + (1000 + Math.floor(Math.random() * 9000)),
     danmaku: true,
     volume: 0.8,
-    avatar: 0
+    avatar: 0,
+    dmSize: 18,
+    dmColor: 'auto'
   };
   var AVATAR_COLORS = ['#8b5cf6', '#ff3b5c', '#38bdf8', '#34d399', '#fbbf24', '#f472b6', '#a78bfa', '#22d3ee'];
 
   var settings = loadSettings();
+  if (!paramStream && settings.url === HLS_SAMPLE) settings.url = '';
   var CFG = window.ZHIBO_CONFIG || {};
   var user = loadUser(settings);
 
@@ -992,6 +1060,7 @@
   var currentUrl = paramStream || CFG.streamUrl || settings.url;
 
   var hls = null;
+  var hlsLevels = [];
   var flvPlayer = null;
   var flvLoading = false;
   var isVod = false;
@@ -1203,8 +1272,8 @@
     timeText.textContent = '直播';
 
     if (!url) {
-      posterSub.textContent = '暂未配置直播流，请联系主播获取观看链接';
-      setStatus('未设置地址');
+      posterSub.textContent = '直播未开始 · 敬请期待';
+      setStatus('未开播');
       return false;
     }
 
@@ -1233,6 +1302,7 @@
         hls.on(window.Hls.Events.MANIFEST_PARSED, function () {
           setSpinner(false);
           setStatus('直播流已就绪');
+          buildQualityMenu(hls);
         });
         hls.on(window.Hls.Events.ERROR, onHlsError);
         return true;
@@ -1356,7 +1426,44 @@
     updateVolumeUI();
   }
 
-  /* ---------- 全屏 ---------- */
+  /* ---------- 画质切换（HLS 多码率） ---------- */
+  function buildQualityMenu(inst) {
+    hlsLevels = [];
+    (inst.levels || []).forEach(function (l, i) {
+      hlsLevels.push({ index: i, height: Number(l.height) || 0 });
+    });
+    if (!hlsLevels.length) { btnQuality.style.display = 'none'; return; }
+
+    var sorted = hlsLevels.slice().sort(function (a, b) { return a.height - b.height; });
+    var html = '<button type="button" data-level="-1" class="on">自动</button>';
+    sorted.forEach(function (l) {
+      html += '<button type="button" data-level="' + l.index + '">' +
+        (l.height ? l.height + 'P' : '线路 ' + (l.index + 1)) + '</button>';
+    });
+    qualityMenu.innerHTML = html;
+    btnQuality.style.display = '';
+    btnQuality.textContent = '自动';
+    Array.prototype.forEach.call(qualityMenu.querySelectorAll('button'), function (b) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        setQuality(Number(b.getAttribute('data-level')), b.textContent);
+      });
+    });
+  }
+
+  function setQuality(level, label) {
+    if (!hls) return;
+    hls.currentLevel = level;
+    Array.prototype.forEach.call(qualityMenu.querySelectorAll('button'), function (b) {
+      b.classList.toggle('on', Number(b.getAttribute('data-level')) === level);
+    });
+    btnQuality.textContent = level < 0 ? '自动' : (label || '画质');
+    if (level >= 0) {
+      var lv = hls.levels[level];
+      if (lv && lv.height) qualityBadge.textContent = lv.height + 'P';
+    }
+    qualityMenu.classList.remove('open');
+  }
   function isFullscreen() { return document.fullscreenElement === player; }
 
   function toggleFullscreen() {
@@ -1432,10 +1539,13 @@
 
   function spawnDanmaku(text, color) {
     if (!user.danmaku) return;
+    var size = Number(user.dmSize);
+    if (!isFinite(size) || size < 12 || size > 40) size = 18;
     var el = document.createElement('div');
     el.className = 'dm';
     el.textContent = text;
-    el.style.color = color || pick(NICK_COLORS);
+    el.style.fontSize = size + 'px';
+    el.style.color = (user.dmColor && user.dmColor !== 'auto') ? user.dmColor : (color || pick(NICK_COLORS));
     el.style.top = (5 + (laneCursor % 5) * 15) + '%';
     laneCursor++;
     el.style.animationDuration = (7.5 + Math.random() * 4).toFixed(2) + 's';
@@ -1827,6 +1937,27 @@
   }
 
   /* ---------- 用户中心 ---------- */
+  var dmColorChoice = 'auto';
+  var DM_COLORS_UI = [
+    ['auto', '自动'],
+    ['#ffffff', '白'],
+    ['#ffd166', '金'],
+    ['#ff6b9d', '粉'],
+    ['#b388ff', '紫'],
+    ['#4dd0e1', '青'],
+    ['#7cf2a6', '绿']
+  ];
+
+  function renderDmColors() {
+    userDmColors.innerHTML = DM_COLORS_UI.map(function (c) {
+      var isAuto = c[0] === 'auto';
+      return '<button type="button" data-color="' + c[0] + '"' +
+        ' class="' + (isAuto ? 'auto' : '') + (dmColorChoice === c[0] ? ' on' : '') + '"' +
+        (isAuto ? '' : ' style="background:' + c[0] + '"') +
+        ' aria-label="弹幕颜色 ' + c[1] + '">' + (isAuto ? c[1] : '') + '</button>';
+    }).join('');
+  }
+
   function renderSwatches() {
     userSwatches.innerHTML = '';
     AVATAR_COLORS.forEach(function (color, i) {
@@ -1854,6 +1985,10 @@
     userChatState.textContent = chatStatus.textContent;
     updateAvatarUI();
     renderSwatches();
+    dmColorChoice = user.dmColor || 'auto';
+    renderDmColors();
+    userDmSize.value = Number(user.dmSize) || 18;
+    userDmSizeVal.textContent = (Number(user.dmSize) || 18) + 'px';
     userModal.classList.add('open');
     document.body.style.overflow = 'hidden';
     setTimeout(function () { userNickInput.focus(); }, 60);
@@ -1868,6 +2003,8 @@
   function saveUserFromModal() {
     user.nick = (userNickInput.value.trim() || USER_DEFAULTS.nick).slice(0, 16);
     user.danmaku = userDmSwitch.checked;
+    user.dmSize = Number(userDmSize.value) || 18;
+    user.dmColor = dmColorChoice;
     saveUser();
     syncUI();
     closeUser();
@@ -2240,6 +2377,23 @@
 
   document.addEventListener('fullscreenchange', syncFullscreenIcon);
 
+  btnQuality.addEventListener('click', function (e) {
+    e.stopPropagation();
+    qualityMenu.classList.toggle('open');
+  });
+  qualityMenu.addEventListener('click', function (e) { e.stopPropagation(); });
+  document.addEventListener('click', function () { qualityMenu.classList.remove('open'); });
+
+  userDmSize.addEventListener('input', function () {
+    userDmSizeVal.textContent = userDmSize.value + 'px';
+  });
+  userDmColors.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-color]');
+    if (!b) return;
+    dmColorChoice = b.getAttribute('data-color');
+    renderDmColors();
+  });
+
   /* 控制条自动隐藏 */
   function wakeControls() {
     player.classList.remove('idle');
@@ -2271,9 +2425,56 @@
     if (document.visibilityState === 'visible' && settings.simulate) scheduleSim(1800);
   });
 
+  /* ---------- 公告 / 开播倒计时 ---------- */
+  function initNotice() {
+    var txt = query.notice || CFG.notice || '';
+    if (txt) {
+      noticeText.textContent = txt;
+      noticeBar.style.display = '';
+    } else {
+      noticeBar.style.display = 'none';
+    }
+  }
+
+  function initCountdown() {
+    var raw = String(query.start || CFG.startAt || '').trim();
+    if (!raw) { posterCountdown.classList.add('hide'); return; }
+
+    var target = null;
+    var m = /^(\d{1,2}):(\d{2})$/.exec(raw);
+    if (m) {
+      target = new Date();
+      target.setHours(Number(m[1]), Number(m[2]), 0, 0);
+      if (target.getTime() <= Date.now()) target.setDate(target.getDate() + 1);
+    } else {
+      target = new Date(raw.replace(' ', 'T'));
+    }
+    if (!target || isNaN(target.getTime())) { posterCountdown.classList.add('hide'); return; }
+
+    posterCountdown.classList.remove('hide');
+    var timer = null;
+    function tick() {
+      var diff = target.getTime() - Date.now();
+      if (diff <= 0) {
+        posterCountdown.textContent = '直播即将开始…';
+        if (timer) clearInterval(timer);
+        return;
+      }
+      var s = Math.floor(diff / 1000);
+      var h = Math.floor(s / 3600);
+      var mm = Math.floor((s % 3600) / 60);
+      var ss = s % 60;
+      posterCountdown.textContent = '距开播 ' + (h ? h + ':' : '') + pad(mm) + ':' + pad(ss);
+    }
+    tick();
+    timer = setInterval(tick, 1000);
+  }
+
   /* ---------- 初始化 ---------- */
   syncUI();
   applyVolume(typeof user.volume === 'number' ? user.volume : 0.8);
+  initNotice();
+  initCountdown();
   startSim();
 
   /* 分享 / 服务号菜单带过来的标题 */

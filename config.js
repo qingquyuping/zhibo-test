@@ -3,33 +3,32 @@
  * ─────────────────────────────────────────────
  * 改完保存、刷新页面即可；观看链接里的参数优先级更高。
  *
- * apiBase  后端接口地址：
- *           · Cloudflare Pages（推荐）：https://qweer.cn/api
- *           · 云开发：https://<环境ID>.service.tcloudbase.com/api
- *           · 自有服务器：https://qweer.cn/api（Nginx 反代 chat-server.js）
+ * apiBase  后端接口地址（阿里云 ECS 上的 ws-server）：
+ *           · https://chat.qweer.cn
  *           · 留空 = 本机互通/读 products.js
  *
  * streamUrl 默认播放地址（HLS/MP4 直链）；开播页生成的链接会覆盖它。
  * room      默认房间号，一场直播一个房间。
  * viewers   观众页虚拟在线人数（≥10000；开播页真实在线不受影响）。
  * mirror    开播页默认开启「本机镜像到观看页」。
- * chatPoll  true = 弹幕用 3 秒轮询（Cloudflare Pages / 云函数）；
- *           false = 用 SSE 长连接（本机或自建 chat-server.js）。
- * wsBase    弹幕 WebSocket 服务地址（几百人以上推荐）：
- *           例 wss://chat.qweer.cn 或 ws://127.0.0.1:8787
- *           留空则走上面的轮询/SSE。
+ * chatPoll  true = 弹幕用 3 秒轮询（WebSocket 连不上时的兜底）。
+ * wsBase    弹幕 WebSocket 服务地址，例 wss://chat.qweer.cn。
+ * notice    观看页顶部公告。
+ * startAt   开播时间，如 "20:00" 或 "2026-12-05 20:00"；观看页会显示倒计时。
  */
 window.ZHIBO_CONFIG = {
   siteName: '聚光精选',
   domain: 'qweer.cn',
   publicBase: 'https://qweer.cn',
 
-  apiBase: 'https://chat.qweer.cn',   // 全站接口地址（Cloudflare Pages Functions）
+  apiBase: 'https://chat.qweer.cn',
 
   streamUrl: '',
   room: 'live',
   viewers: 12800,
   mirror: true,
   chatPoll: true,
-  wsBase: 'wss://chat.qweer.cn'
+  wsBase: 'wss://chat.qweer.cn',
+  notice: '每晚 20:00 开播，关注不迷路',
+  startAt: '20:00'
 };
