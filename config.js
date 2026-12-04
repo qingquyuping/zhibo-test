@@ -20,7 +20,7 @@
  *           留空则走上面的轮询/SSE。
  */
 window.ZHIBO_CONFIG = {
-  siteName: '聚光直播',
+  siteName: '聚光精选',
   domain: 'qweer.cn',
   publicBase: 'https://qweer.cn',
 
