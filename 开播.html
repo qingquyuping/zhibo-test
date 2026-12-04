@@ -298,6 +298,13 @@
   .report-list .block{margin-top:5px; height:24px; padding:0 10px; border-radius:8px; border:1px solid rgba(255,75,110,.5);
     background:rgba(255,75,110,.14); color:#ff9db1; font-size:11px; cursor:pointer}
   .report-empty{font-size:11.5px; color:#6b7186; margin:6px 0 0}
+  .block-box{margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,.08)}
+  .block-list{list-style:none; margin:8px 0 0; padding:0; max-height:130px; overflow:auto}
+  .block-list li{display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid rgba(255,255,255,.06); font-size:11.5px; color:#cbbfe0}
+  .block-list .who{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .block-list .meta{color:#8a7ba3; flex:0 0 auto}
+  .unblock{height:24px; padding:0 10px; border-radius:8px; border:1px solid rgba(255,255,255,.16);
+    background:rgba(255,255,255,.06); color:#cfc2e4; font-size:11px; cursor:pointer; flex:0 0 auto}
   .switch-row{
     display:flex; align-items:center; justify-content:space-between; gap:14px;
     padding:11px 0; border-top:1px solid rgba(255,255,255,.06);
@@ -453,6 +460,14 @@
         </div>
         <ul class="report-list" id="reportList"></ul>
         <p class="report-empty" id="reportEmpty">还没有投诉</p>
+        <div class="block-box">
+          <div class="report-head">
+            <b>黑名单</b><span id="blockCount">0</span>
+            <button class="mini-btn" id="btnBlockRefresh" type="button">刷新</button>
+          </div>
+          <ul class="block-list" id="blockList"></ul>
+          <p class="report-empty" id="blockEmpty">暂无拉黑记录</p>
+        </div>
       </div>
       <div class="row">
         <button class="btn-ghost" id="btnClearDm" type="button">清屏</button>
@@ -685,6 +700,10 @@
   var reportCount = $('reportCount');
   var reportEmpty = $('reportEmpty');
   var btnReportRefresh = $('btnReportRefresh');
+  var blockList = $('blockList');
+  var blockCount = $('blockCount');
+  var blockEmpty = $('blockEmpty');
+  var btnBlockRefresh = $('btnBlockRefresh');
 
   /* ---------- 配置 ---------- */
   function loadConfig() {
@@ -746,6 +765,43 @@
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (d) { renderReports((d && d.reports) || []); })
       .catch(function () { renderReports([]); });
+  }
+
+  /* ---------- 黑名单 ---------- */
+  function renderBlocks(list) {
+    blockCount.textContent = list.length;
+    blockEmpty.style.display = list.length ? 'none' : '';
+    blockList.innerHTML = list.map(function (b) {
+      return '<li>' +
+        '<span class="who">' + esc(b.nick || '观众') + (b.phone ? ' · ' + esc(b.phone) : '') + '</span>' +
+        '<span class="meta">' + clockOf(b.ts) + '</span>' +
+        '<button class="unblock" type="button" data-client="' + esc(b.clientId || '') + '">解除</button>' +
+      '</li>';
+    }).join('');
+  }
+
+  function loadBlocks() {
+    var base = reportsBase();
+    if (!base || !cfg.adminToken) { renderBlocks([]); return; }
+    fetch(base + '/blocks', { headers: reportsAuth(), cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) { renderBlocks((d && d.blocks) || []); })
+      .catch(function () { renderBlocks([]); });
+  }
+
+  function unblock(clientId) {
+    if (!clientId) return;
+    if (!window.confirm('确定解除拉黑？解除后该观众可以重新发言。')) return;
+    var base = reportsBase();
+    fetch(base + '/block?clientId=' + encodeURIComponent(clientId), {
+      method: 'DELETE',
+      headers: reportsAuth()
+    }).then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && d.ok) { log('已解除拉黑', 'warn'); loadBlocks(); }
+        else log('解除失败：' + ((d && d.error) || '未知错误'), 'err');
+      })
+      .catch(function (e) { log('解除失败：' + (e && e.message ? e.message : e), 'err'); });
   }
 
   function blockReported(btn) {
@@ -1659,6 +1715,11 @@
   });
 
   btnReportRefresh.addEventListener('click', loadReports);
+  btnBlockRefresh.addEventListener('click', loadBlocks);
+  blockList.addEventListener('click', function (e) {
+    var btn = e.target.closest('.unblock');
+    if (btn) unblock(btn.getAttribute('data-client'));
+  });
   reportList.addEventListener('click', function (e) {
     var btn = e.target.closest('.block');
     if (btn) blockReported(btn);
@@ -1914,7 +1975,8 @@
   productsApiInput.value = cfg.productsApi || CFG.apiBase || '';
   adminTokenInput.value = cfg.adminToken || '';
   loadReports();
-  setInterval(loadReports, 20000);
+  loadBlocks();
+  setInterval(function () { loadReports(); loadBlocks(); }, 20000);
   mirrorCast.on = cfg.mirror !== false;
   mirrorSwitch.checked = mirrorCast.on;
   updateGoodsManage();
