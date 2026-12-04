@@ -299,6 +299,7 @@
     background:rgba(255,75,110,.14); color:#ff9db1; font-size:11px; cursor:pointer}
   .report-empty{font-size:11.5px; color:#6b7186; margin:6px 0 0}
   .block-box{margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,.08)}
+  .mini-btn.danger{border-color:rgba(255,75,110,.45); color:#ff9db1; background:rgba(255,75,110,.12)}
   .block-list{list-style:none; margin:8px 0 0; padding:0; max-height:130px; overflow:auto}
   .block-list li{display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid rgba(255,255,255,.06); font-size:11.5px; color:#cbbfe0}
   .block-list .who{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
@@ -464,6 +465,7 @@
           <div class="report-head">
             <b>黑名单</b><span id="blockCount">0</span>
             <button class="mini-btn" id="btnBlockRefresh" type="button">刷新</button>
+            <button class="mini-btn danger" id="btnBlockClear" type="button">全部解除</button>
           </div>
           <ul class="block-list" id="blockList"></ul>
           <p class="report-empty" id="blockEmpty">暂无拉黑记录</p>
@@ -704,6 +706,7 @@
   var blockCount = $('blockCount');
   var blockEmpty = $('blockEmpty');
   var btnBlockRefresh = $('btnBlockRefresh');
+  var btnBlockClear = $('btnBlockClear');
 
   /* ---------- 配置 ---------- */
   function loadConfig() {
@@ -793,9 +796,10 @@
     if (!clientId) return;
     if (!window.confirm('确定解除拉黑？解除后该观众可以重新发言。')) return;
     var base = reportsBase();
-    fetch(base + '/block?clientId=' + encodeURIComponent(clientId), {
-      method: 'DELETE',
-      headers: reportsAuth()
+    fetch(base + '/unblock', {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, reportsAuth()),
+      body: JSON.stringify({ clientId: clientId })
     }).then(function (r) { return r.json(); })
       .then(function (d) {
         if (d && d.ok) { log('已解除拉黑', 'warn'); loadBlocks(); }
@@ -1716,6 +1720,21 @@
 
   btnReportRefresh.addEventListener('click', loadReports);
   btnBlockRefresh.addEventListener('click', loadBlocks);
+  btnBlockClear.addEventListener('click', function () {
+    if (!window.confirm('确定解除全部拉黑？所有被拉黑的观众都能重新发言。')) return;
+    var base = reportsBase();
+    fetch(base + '/unblock', {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, reportsAuth()),
+      body: JSON.stringify({ all: true })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && d.ok) { log('已解除全部拉黑', 'warn'); loadBlocks(); }
+        else log('解除失败：' + ((d && d.error) || '未知错误'), 'err');
+      })
+      .catch(function (e) { log('解除失败：' + (e && e.message ? e.message : e), 'err'); });
+  });
   blockList.addEventListener('click', function (e) {
     var btn = e.target.closest('.unblock');
     if (btn) unblock(btn.getAttribute('data-client'));
